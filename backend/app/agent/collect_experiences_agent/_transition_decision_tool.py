@@ -104,10 +104,14 @@ class TransitionDecisionTool:
                       explored_types: list[WorkType],
                       conversation_context: ConversationContext,
                       user_input: AgentInput) -> tuple[TransitionDecision, Optional[TransitionReasoning], list[LLMStats]]:
-        incomplete_required = _find_incomplete_required_for_work_type(collected_data, exploring_type)
+        incomplete_required = _find_incomplete_required_for_work_type(
+            collected_data,
+            exploring_type,
+            current_turn_index=len(conversation_context.all_history.turns)
+        )
         if incomplete_required:
             self._logger.info(
-                "Incomplete required fields (title/work_type) - returning CONTINUE. "
+                "Incomplete required fields (title/work_type) on an experience added in this turn - returning CONTINUE. "
                 "Incomplete experiences: %s",
                 [(idx, exp.experience_title, missing) for idx, exp, missing in incomplete_required]
             )
@@ -293,7 +297,7 @@ Answer two boolean questions:
    - false: More work types remain or user wants changes
    - false: The recap was just presented and the user has not answered it yet
    - false: The user mentions a work experience that is missing from the recap, or adds, corrects or removes any work experience (e.g. "you forgot X", "I also worked at Y", "delete Z")
-s last input is empty, "(silence)" or is not an answer to the recap
+   - false: The user's last input is empty, "(silence)" or is not an answer to the recap
 
 #Constraints
 - Use semantic understanding, not keyword matching
@@ -357,17 +361,27 @@ You must complete the entire JSON object including the closing brace }}.
 def _find_incomplete_required_for_work_type(
     collected_data: list[CollectedData],
     exploring_type: WorkType | None,
+    *,
+    current_turn_index: int,
 ) -> list[tuple[int, CollectedData, list[str]]]:
     """
-    Find experiences of the given work type that lack required fields (experience_title, work_type).
-    Used for early-exit: if any have missing required fields, we must CONTINUE to gather them.
+    Find experiences of the given work type, added in the current turn, that lack required fields
+    (experience_title, work_type).
+    Used for early-exit: an experience the user has just mentioned without a title must not end the
+    work type in the same turn, so we CONTINUE to give the user the chance to name it.
     Optional fields (start_date, end_date, company) are NOT checked here.
+
+    Experiences added in earlier turns are left to the transition LLM. If the user was not asked for the
+    missing title, or did not give it, blocking the transition on it would keep the conversation on the
+    current work type forever, whatever the user says (CORE-961).
     """
     if exploring_type is None:
         return []
     key = exploring_type.name
     result = []
     for i, exp in enumerate(collected_data):
+        if exp.defined_at_turn_number != current_turn_index:
+            continue
         if exp.work_type and exp.work_type.strip() == key:
             missing = []
             if not (exp.experience_title and exp.experience_title.strip()):

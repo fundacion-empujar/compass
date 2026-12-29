@@ -52,6 +52,41 @@ class TransitionDecisionToolTestCase(CompassTestCase):
     """
 
 
+_ALL_WORK_TYPES = [WorkType.FORMAL_SECTOR_WAGED_EMPLOYMENT,
+                   WorkType.SELF_EMPLOYMENT,
+                   WorkType.FORMAL_SECTOR_UNPAID_TRAINEE_WORK,
+                   WorkType.UNSEEN_UNPAID]
+
+# CORE-961, rebuilt from the ticket's account of the user's screenshots (shortened). The last turn is the user already
+# being stuck. The stadium job saved without a title is the suspected state; the session's saved data was not available.
+_CORE_961_TURNS = [
+    (SILENCE_MESSAGE, ("Durante este paso solo vamos a recopilar información básica sobre tus experiencias laborales. "
+                       "Más adelante vamos a explorar cada una en detalle.\n\n"
+                       "¿Alguna vez trabajaste para una empresa o para otra persona a cambio de dinero?")),
+    ("Sí", "¡Genial! Contame sobre ese trabajo. ¿Dónde trabajaste?"),
+    ("Trabajé un día en un estadio", "¿Cuál era tu puesto en el estadio?"),
+    ("Bartender, el 1 de mayo de 2026",
+     "Perfecto, registré tu experiencia como Bartender el 1 de mayo de 2026. ¿Tuviste algún otro trabajo pago?"),
+    ("Sí, cocinero en una pizzería de agosto a noviembre de 2026",
+     ("Registré tu experiencia como Cocinero en una pizzería, de agosto a noviembre de 2026. "
+      "¿Tenés alguna otra experiencia laboral paga?")),
+    ("No, eso es todo", "¡Entendido! Gracias por compartir todas tus experiencias laborales conmigo."),
+    ("No, está bien", "¡Genial! Parece que ya tenemos registradas tus experiencias laborales."),
+]
+
+_CORE_961_COLLECTED_DATA = [
+    CollectedData(index=0, uuid="test-uuid-1", defined_at_turn_number=2, experience_title=None,
+                  company="Estadio", start_date=None, end_date=None, paid_work=True,
+                  work_type=WorkType.FORMAL_SECTOR_WAGED_EMPLOYMENT.name),
+    CollectedData(index=1, uuid="test-uuid-2", defined_at_turn_number=3, experience_title="Bartender",
+                  company="", start_date="2026/05", end_date="2026/05", paid_work=True,
+                  work_type=WorkType.FORMAL_SECTOR_WAGED_EMPLOYMENT.name),
+    CollectedData(index=2, uuid="test-uuid-3", defined_at_turn_number=4, experience_title="Cocinero",
+                  company="Pizzería", start_date="2026/08", end_date="2026/11", paid_work=True,
+                  work_type=WorkType.FORMAL_SECTOR_WAGED_EMPLOYMENT.name),
+]
+
+
 test_cases: list[TransitionDecisionToolTestCase] = [
     TransitionDecisionToolTestCase(
         name="incomplete_experience_should_continue",
@@ -487,14 +522,15 @@ test_cases: list[TransitionDecisionToolTestCase] = [
         locale=Locale.ES_AR,
         turns=[
             (SILENCE_MESSAGE, "¿Trabajaste alguna vez en una empresa o para otra persona a cambio de un pago?"),
-            ("Sí, trabajé en una panadería", "¿Y qué hacías ahí?"),
         ],
-        users_last_input="No tengo más trabajos pagos",
+        users_last_input="Sí, trabajé en una panadería de 2020 a 2021",
         collected_data=[
             CollectedData(
                 index=0,
                 uuid="test-uuid-1",
-                experience_title=None,  # Required field missing: deterministic CONTINUE
+                # Required field missing on an experience added in this turn: deterministic CONTINUE
+                defined_at_turn_number=1,
+                experience_title=None,
                 company="Panadería",
                 start_date="2020",
                 end_date="2021",
@@ -506,6 +542,58 @@ test_cases: list[TransitionDecisionToolTestCase] = [
         unexplored_types=[WorkType.FORMAL_SECTOR_WAGED_EMPLOYMENT, WorkType.SELF_EMPLOYMENT],
         explored_types=[],
         expected_transition_decision=TransitionDecision.CONTINUE
+    ),
+    # An untitled experience from an earlier turn must not hold the work type forever (CORE-961):
+    # when the user has no more experiences of this type, the work type ends.
+    TransitionDecisionToolTestCase(
+        name="es_ar_untitled_experience_from_earlier_turn_no_more_should_end_worktype",
+        locale=Locale.ES_AR,
+        turns=[
+            (SILENCE_MESSAGE, "¿Trabajaste alguna vez en una empresa o para otra persona a cambio de un pago?"),
+            ("Sí, trabajé en una panadería", "¿Tuviste algún otro trabajo pago?"),
+        ],
+        users_last_input="No tengo más trabajos pagos",
+        collected_data=[
+            CollectedData(
+                index=0,
+                uuid="test-uuid-1",
+                defined_at_turn_number=1,
+                experience_title=None,
+                company="Panadería",
+                start_date="2020",
+                end_date="2021",
+                paid_work=True,
+                work_type=WorkType.FORMAL_SECTOR_WAGED_EMPLOYMENT.name
+            )
+        ],
+        exploring_type=WorkType.FORMAL_SECTOR_WAGED_EMPLOYMENT,
+        unexplored_types=[WorkType.FORMAL_SECTOR_WAGED_EMPLOYMENT, WorkType.SELF_EMPLOYMENT],
+        explored_types=[],
+        expected_transition_decision=TransitionDecision.END_WORKTYPE
+    ),
+    # CORE-961: the Brújula conversation that stayed on the first work type after the user had shared all
+    # their paid experiences. The stadium job was recorded without a title in an early turn.
+    TransitionDecisionToolTestCase(
+        name="es_ar_core_961_no_eso_es_todo_should_end_worktype",
+        locale=Locale.ES_AR,
+        turns=_CORE_961_TURNS[:5],
+        users_last_input="No, eso es todo",
+        collected_data=_CORE_961_COLLECTED_DATA,
+        exploring_type=WorkType.FORMAL_SECTOR_WAGED_EMPLOYMENT,
+        unexplored_types=_ALL_WORK_TYPES,
+        explored_types=[],
+        expected_transition_decision=TransitionDecision.END_WORKTYPE
+    ),
+    TransitionDecisionToolTestCase(
+        name="es_ar_core_961_stuck_user_continuemos_should_end_worktype",
+        locale=Locale.ES_AR,
+        turns=_CORE_961_TURNS,
+        users_last_input="Continuemos",
+        collected_data=_CORE_961_COLLECTED_DATA,
+        exploring_type=WorkType.FORMAL_SECTOR_WAGED_EMPLOYMENT,
+        unexplored_types=_ALL_WORK_TYPES,
+        explored_types=[],
+        expected_transition_decision=TransitionDecision.END_WORKTYPE
     ),
     # es-AR ending cases: the recap end is an LLM judgment, these guard it.
     TransitionDecisionToolTestCase(
