@@ -57,18 +57,18 @@ _ALL_WORK_TYPES = [WorkType.FORMAL_SECTOR_WAGED_EMPLOYMENT,
                    WorkType.FORMAL_SECTOR_UNPAID_TRAINEE_WORK,
                    WorkType.UNSEEN_UNPAID]
 
-# CORE-961, rebuilt from the ticket's account of the user's screenshots (shortened). The last turn is the user already
-# being stuck. The stadium job saved without a title is the suspected state; the session's saved data was not available.
+# CORE-961, shaped after the ticket's account of the conversation (shortened). The last turn is the user already
+# being stuck. Job details are invented. A job saved without a title is the suspected state; the session's saved data was not available.
 _CORE_961_TURNS = [
     (SILENCE_MESSAGE, ("Durante este paso solo vamos a recopilar información básica sobre tus experiencias laborales. "
                        "Más adelante vamos a explorar cada una en detalle.\n\n"
                        "¿Alguna vez trabajaste para una empresa o para otra persona a cambio de dinero?")),
     ("Sí", "¡Genial! Contame sobre ese trabajo. ¿Dónde trabajaste?"),
-    ("Trabajé un día en un estadio", "¿Cuál era tu puesto en el estadio?"),
-    ("Bartender, el 1 de mayo de 2026",
-     "Perfecto, registré tu experiencia como Bartender el 1 de mayo de 2026. ¿Tuviste algún otro trabajo pago?"),
-    ("Sí, cocinero en una pizzería de agosto a noviembre de 2026",
-     ("Registré tu experiencia como Cocinero en una pizzería, de agosto a noviembre de 2026. "
+    ("Trabajé unas semanas en un mercado", "¿Cuál era tu puesto en el mercado?"),
+    ("Repartidor, de marzo a junio de 2024",
+     "Perfecto, registré tu experiencia como Repartidor, de marzo a junio de 2024. ¿Tuviste algún otro trabajo pago?"),
+    ("Sí, ayudante de cocina en un restaurante de septiembre de 2024 a febrero de 2025",
+     ("Registré tu experiencia como Ayudante de cocina en un restaurante, de septiembre de 2024 a febrero de 2025. "
       "¿Tenés alguna otra experiencia laboral paga?")),
     ("No, eso es todo", "¡Entendido! Gracias por compartir todas tus experiencias laborales conmigo."),
     ("No, está bien", "¡Genial! Parece que ya tenemos registradas tus experiencias laborales."),
@@ -76,13 +76,13 @@ _CORE_961_TURNS = [
 
 _CORE_961_COLLECTED_DATA = [
     CollectedData(index=0, uuid="test-uuid-1", defined_at_turn_number=2, experience_title=None,
-                  company="Estadio", start_date=None, end_date=None, paid_work=True,
+                  company="Mercado", start_date=None, end_date=None, paid_work=True,
                   work_type=WorkType.FORMAL_SECTOR_WAGED_EMPLOYMENT.name),
-    CollectedData(index=1, uuid="test-uuid-2", defined_at_turn_number=3, experience_title="Bartender",
-                  company="", start_date="2026/05", end_date="2026/05", paid_work=True,
+    CollectedData(index=1, uuid="test-uuid-2", defined_at_turn_number=3, experience_title="Repartidor",
+                  company="", start_date="2024/03", end_date="2024/06", paid_work=True,
                   work_type=WorkType.FORMAL_SECTOR_WAGED_EMPLOYMENT.name),
-    CollectedData(index=2, uuid="test-uuid-3", defined_at_turn_number=4, experience_title="Cocinero",
-                  company="Pizzería", start_date="2026/08", end_date="2026/11", paid_work=True,
+    CollectedData(index=2, uuid="test-uuid-3", defined_at_turn_number=4, experience_title="Ayudante de cocina",
+                  company="Restaurante", start_date="2024/09", end_date="2025/02", paid_work=True,
                   work_type=WorkType.FORMAL_SECTOR_WAGED_EMPLOYMENT.name),
 ]
 
@@ -572,7 +572,7 @@ test_cases: list[TransitionDecisionToolTestCase] = [
         expected_transition_decision=TransitionDecision.END_WORKTYPE
     ),
     # CORE-961: the Brújula conversation that stayed on the first work type after the user had shared all
-    # their paid experiences. The stadium job was recorded without a title in an early turn.
+    # their paid experiences. One job (invented details) was recorded without a title in an early turn.
     TransitionDecisionToolTestCase(
         name="es_ar_core_961_no_eso_es_todo_should_end_worktype",
         locale=Locale.ES_AR,

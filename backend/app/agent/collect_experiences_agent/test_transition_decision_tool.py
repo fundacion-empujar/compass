@@ -65,29 +65,29 @@ def _context(turns: list[tuple[str, str]]) -> ConversationContext:
     return ConversationContext(all_history=history, history=history)
 
 
-# The CORE-961 conversation, rebuilt from the ticket's account of the user's screenshots (shortened).
-# The stadium job saved without a title is the suspected state; the session's saved data was not available.
+# The CORE-961 conversation, shaped after the ticket's account of the conversation (shortened).
+# Job details are invented. A job saved without a title is the suspected state; the session's saved data was not available.
 _CORE_961_TURNS = [
     ("", "¿Alguna vez trabajaste para una empresa o para otra persona a cambio de dinero?"),
     ("Sí", "¡Genial! Contame sobre ese trabajo."),
-    ("Trabajé un día en un estadio", "¿Cuál era tu puesto?"),
-    ("Bartender, el 1 de mayo de 2026", "Perfecto. ¿Tuviste algún otro trabajo pago?"),
-    ("Sí, cocinero en una pizzería de agosto a noviembre de 2026",
-     "Registré tu experiencia como Cocinero. ¿Tenés alguna otra experiencia laboral paga?"),
+    ("Trabajé unas semanas en un mercado", "¿Cuál era tu puesto?"),
+    ("Repartidor, de marzo a junio de 2024", "Perfecto. ¿Tuviste algún otro trabajo pago?"),
+    ("Sí, ayudante de cocina en un restaurante de septiembre de 2024 a febrero de 2025",
+     "Registré tu experiencia como Ayudante de cocina. ¿Tenés alguna otra experiencia laboral paga?"),
     ("No, eso es todo", "¡Entendido! Gracias por compartir todas tus experiencias laborales conmigo."),
     ("Continuemos", "¡Claro! Ya tenemos todas tus experiencias laborales de este tipo registradas."),
 ]
 
 
 def _core_961_collected_data() -> list[CollectedData]:
-    """The stadium job was recorded without a title in an early turn, next to the two titled experiences."""
+    """One job was recorded without a title in an early turn, next to the two titled experiences."""
     return [
-        _experience(index=0, title=None, defined_at_turn_number=2, company="Estadio", start_date=None,
+        _experience(index=0, title=None, defined_at_turn_number=2, company="Mercado", start_date=None,
                     end_date=None),
-        _experience(index=1, title="Bartender", defined_at_turn_number=3, company="", start_date="2026/05",
-                    end_date="2026/05"),
-        _experience(index=2, title="Cocinero", defined_at_turn_number=4, company="Pizzería",
-                    start_date="2026/08", end_date="2026/11"),
+        _experience(index=1, title="Repartidor", defined_at_turn_number=3, company="", start_date="2024/03",
+                    end_date="2024/06"),
+        _experience(index=2, title="Ayudante de cocina", defined_at_turn_number=4, company="Restaurante",
+                    start_date="2024/09", end_date="2025/02"),
     ]
 
 
@@ -137,7 +137,7 @@ class TestFindIncompleteRequiredForWorkType:
 
     def test_titled_experience_added_in_this_turn_is_not_reported(self):
         # GIVEN an experience with a title, added in this turn
-        given_experience = _experience(index=0, title="Bartender", defined_at_turn_number=5)
+        given_experience = _experience(index=0, title="Repartidor", defined_at_turn_number=5)
 
         # WHEN looking for experiences with missing required fields
         actual = _find_incomplete_required_for_work_type([given_experience], _WAGED, current_turn_index=5)
@@ -181,11 +181,11 @@ class TestTransitionDecisionToolEarlyExit:
         # GIVEN the user has just mentioned a job without its title, in the current turn
         given_context = _context(_CORE_961_TURNS[:2])
         given_collected_data = [_experience(index=0, title=None, defined_at_turn_number=len(given_context.all_history.turns),
-                                            company="Estadio", start_date=None, end_date=None)]
+                                            company="Mercado", start_date=None, end_date=None)]
 
         # WHEN deciding the transition (and the LLM would end the work type)
         actual_decision, mock_llm = await _decide(collected_data=given_collected_data, context=given_context,
-                                                  user_message="Trabajé un día en un estadio",
+                                                  user_message="Trabajé unas semanas en un mercado",
                                                   llm_decision=TransitionDecision.END_WORKTYPE)
 
         # THEN the conversation stays on the current work type, so the user can still name the job
@@ -195,7 +195,7 @@ class TestTransitionDecisionToolEarlyExit:
 
     @pytest.mark.asyncio
     async def test_core_961_user_has_no_more_experiences(self):
-        # GIVEN the CORE-961 conversation, where the stadium job was recorded without a title in an early turn
+        # GIVEN the CORE-961 conversation, where one job was recorded without a title in an early turn
         given_context = _context(_CORE_961_TURNS[:5])
 
         # WHEN the user says they have no more experiences of this type, and the LLM decides to end the work type
